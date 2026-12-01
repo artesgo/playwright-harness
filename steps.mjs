@@ -86,11 +86,11 @@ const PATTERNS = [
 		(m) => ({ action: 'expectText', selector: m[2], value: m[4] })
 	],
 	[
-		/saveElementScreenshot\(\s*page\s*,\s*(['"`])(.*?)\1\s*,\s*(['"`])(.*?)\3\s*\)/g,
+		/page\.locator\(\s*(['"`])(.*?)\1\s*\)\.screenshot\(\s*\{[^}]*\bpath:\s*(['"`])(.*?)\3[^}]*\}\s*\)/g,
 		(m) => ({ action: 'screenshotElement', selector: m[2], path: m[4] })
 	],
 	[
-		/saveScreenshot\(\s*page\s*,\s*(['"`])(.*?)\1\s*\)/g,
+		/page\.screenshot\(\s*\{[^}]*\bpath:\s*(['"`])(.*?)\1[^}]*\}\s*\)/g,
 		(m) => ({ action: 'screenshotPage', path: m[2] })
 	]
 ];

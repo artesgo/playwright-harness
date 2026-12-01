@@ -49,6 +49,8 @@ let testsDir = 'tests';
 const DEFAULT_SCENARIO = 'harness-test';
 let suite = DEFAULT_SCENARIO;
 let shotPickStep = null;
+let accessible = false;
+let fade = false;
 
 const RESPONSE_TIMEOUT = 5000;
 
@@ -100,11 +102,11 @@ function stepCall(step) {
 			return `expect(${target}).toContainText(${quote(step.value)})`;
 		case 'awaitResponse':
 			return `page.waitForResponse((response) => response.url().includes(${quote(step.value)}))`;
-		// scan utils for more actions
+		// keep in sync with the patterns in steps.mjs
 		case 'screenshotPage':
-			return `saveScreenshot(page, ${quote(step.path)})`;
+			return `page.screenshot({ path: ${quote(step.path)}, fullPage: true })`;
 		case 'screenshotElement':
-			return `saveElementScreenshot(page, ${quote(step.selector)}, ${quote(step.path)})`;
+			return `${target}.screenshot({ path: ${quote(step.path)} })`;
 	}
 }
 
@@ -182,26 +184,19 @@ function describeStep(step) {
 }
 
 function generatedCode() {
-	const pageShot = steps.some((step) => step.action === 'screenshotPage' || step.screenshot);
-	const elementShot = steps.some(
-		(step) => step.action === 'screenshotElement' || step.elementShot
+	const imports = [`import { expect, test } from '@playwright/test';`, ''];
+	const emptyGroups = [...createdGroups.values()].filter(
+		(group) => !steps.some((step) => (step.group ?? []).some((item) => item.id === group.id))
 	);
-	const shots = [pageShot && 'saveScreenshot', elementShot && 'saveElementScreenshot'].filter(
-		Boolean
-	);
-	const imports = [
-		`import { expect, test } from '@playwright/test';`,
-		...(shots.length ? [`import { ${shots.join(', ')} } from './utils/screenshot';`] : []),
-		''
-	];
 
-	if (!steps.length)
+	if (!steps.length && !emptyGroups.length)
 		return [...imports, `test(${quote(suite)}, async ({ page }) => {});`, ''].join('\n');
 
 	return [
 		...imports,
 		`test(${quote(suite)}, async ({ page }) => {`,
 		...stepLines(steps),
+		...emptyGroups.map((group) => `\tawait test.step(${quote(group.name)}, async () => {});`),
 		'});',
 		''
 	].join('\n');
@@ -246,7 +241,7 @@ function stepHtml(step, index, path, hidden) {
 	const classes = [step === currentStep ? 'current' : '', path.length ? 'grouped' : '']
 		.filter(Boolean)
 		.join(' ');
-	return `<li data-step="${index}" draggable="${!replaying}" class="${classes}" style="--depth:${path.length}"${hidden ? ' hidden' : ''}>${warn ? '<span class="warn" title="Another action was recorded at the same time" aria-label="Another action was recorded at the same time">!</span>' : ''}<span class="step-text"><strong>${escapeHtml(info.label)}</strong><span class="step-detail">${escapeHtml(info.detail)}</span></span><button class="icon breakpoint${step.breakpoint ? ' on' : ''}" data-break="${index}" aria-pressed="${!!step.breakpoint}" title="Breakpoint: pause before this step" aria-label="Toggle breakpoint for step ${index + 1}">●</button><button class="icon camera${shot ? ' on' : ''}" data-shot="${index}" aria-pressed="${shot}" title="Page screenshot after this step" aria-label="Toggle page screenshot after step ${index + 1}"${shotDisabled ? ' disabled' : ''}>${CAMERA_ICON}</button><button class="icon element-shot${elementShot ? ' on' : ''}" data-element-shot="${index}" aria-pressed="${elementShot}" title="Element screenshot after this step" aria-label="Toggle element screenshot after step ${index + 1}"${elementDisabled ? ' disabled' : ''}>${ELEMENT_ICON}</button><button class="icon" data-index="${index}" aria-label="Remove step"${replaying ? ' disabled' : ''}>×</button></li>`;
+	return `<li data-step="${index}" draggable="${!replaying}" class="${classes}" style="--depth:${path.length}"${hidden ? ' hidden' : ''}>${warn ? '<span class="warn" title="Another action was recorded at the same time" aria-label="Another action was recorded at the same time">!</span>' : ''}<span class="step-text"><strong>${escapeHtml(info.label)}</strong><span class="step-detail">${escapeHtml(info.detail)}</span></span><button class="icon move" data-move-up="${index}" title="Move step up" aria-label="Move step ${index + 1} up"${replaying || index === 0 ? ' disabled' : ''}>↑</button><button class="icon move" data-move-down="${index}" title="Move step down" aria-label="Move step ${index + 1} down"${replaying || index === steps.length - 1 ? ' disabled' : ''}>↓</button><button class="icon breakpoint${step.breakpoint ? ' on' : ''}" data-break="${index}" aria-pressed="${!!step.breakpoint}" title="Breakpoint: pause before this step" aria-label="Toggle breakpoint for step ${index + 1}">●</button><button class="icon camera${shot ? ' on' : ''}" data-shot="${index}" aria-pressed="${shot}" title="Page screenshot after this step" aria-label="Toggle page screenshot after step ${index + 1}"${shotDisabled ? ' disabled' : ''}>${CAMERA_ICON}</button><button class="icon element-shot${elementShot ? ' on' : ''}" data-element-shot="${index}" aria-pressed="${elementShot}" title="Element screenshot after this step" aria-label="Toggle element screenshot after step ${index + 1}"${elementDisabled ? ' disabled' : ''}>${ELEMENT_ICON}</button><button class="icon" data-index="${index}" aria-label="Remove step"${replaying ? ' disabled' : ''}>×</button></li>`;
 }
 
 function renderSteps() {
@@ -392,9 +387,11 @@ function toggleRecording() {
 	if (replaying) return;
 
 	recording = !recording;
-	$('record').textContent = recording ? 'Stop recording' : 'Record';
-	$('record').classList.toggle('active', recording);
-	$('record-bar').hidden = !recording;
+	const tab = $('tab-record');
+	tab.classList.toggle('recording', recording);
+	tab.setAttribute('aria-pressed', String(recording));
+	tab.setAttribute('aria-label', recording ? 'Stop recording' : 'Start recording');
+	tab.querySelector('.tab-label').textContent = recording ? 'Stop' : 'Record';
 	clearInterval(recordTimer);
 	if (!recording) return;
 
@@ -493,6 +490,10 @@ function setStatus(message) {
 	const status = $('action-status');
 	status.textContent = message;
 	status.hidden = !message;
+}
+
+function announce(message) {
+	$('a11y-status').textContent = message;
 }
 
 // Replay drives the iframe itself; Playwright is not running here, so screenshots are skipped.
@@ -720,11 +721,36 @@ function pressKey(element, key) {
 function setTab(name) {
 	setCollapsed(false);
 	for (const button of document.querySelectorAll('[data-tab]')) {
-		button.classList.toggle('active', button.dataset.tab === name);
+		if (button.dataset.tab === 'record' || button.dataset.tab === 'pick') continue;
+		const active = button.dataset.tab === name;
+		button.classList.toggle('active', active);
+		button.setAttribute('aria-selected', String(active));
+		button.tabIndex = active ? 0 : -1;
 	}
 	$('actions-panel').hidden = name !== 'actions';
 	$('code-panel').hidden = name !== 'code';
 	$('tests-panel').hidden = name !== 'tests';
+	$('harness-panel').hidden = name !== 'harness';
+}
+
+function setAccessible(on) {
+	accessible = on;
+	$('harness').classList.toggle('accessible', on);
+	const button = $('accessible');
+	button.textContent = on ? 'Fixed' : 'Floating';
+	button.classList.toggle('active', on);
+	button.setAttribute('aria-pressed', String(on));
+	localStorage.setItem('harness-accessible', on ? '1' : '');
+	setCollapsed(panel.classList.contains('collapsed'));
+}
+
+function setFade(on) {
+	fade = on;
+	$('harness').classList.toggle('fade', on);
+	const button = $('fade-panel');
+	button.classList.toggle('active', on);
+	button.setAttribute('aria-pressed', String(on));
+	localStorage.setItem('harness-fade', on ? '1' : '');
 }
 
 function loadPath() {
@@ -748,28 +774,63 @@ function refreshTestIds() {
 	testIdSelectors = [...new Set(ids)].sort().map((id) => `[data-testid="${cssString(id)}"]`);
 }
 
+let suggestionItems = [];
+let activeSuggestion = -1;
+
 function openSuggestions() {
 	refreshTestIds();
 	const query = selector().toLowerCase();
-	const matches = testIdSelectors.filter((item) => item.toLowerCase().includes(query)).slice(0, 30);
-
-	suggestionsEl.innerHTML = matches
-		.map((item) => `<li><button type="button">${escapeHtml(item)}</button></li>`)
+	suggestionItems = testIdSelectors
+		.filter((item) => item.toLowerCase().includes(query))
+		.slice(0, 30);
+	activeSuggestion = -1;
+	suggestionsEl.innerHTML = suggestionItems
+		.map(
+			(item, index) =>
+				`<li role="option" id="suggestion-${index}" aria-selected="false">${escapeHtml(item)}</li>`
+		)
 		.join('');
-	suggestionsEl.hidden = !matches.length;
-	$('selector').setAttribute('aria-expanded', String(!!matches.length));
+	suggestionsEl.hidden = !suggestionItems.length;
+	$('selector').setAttribute('aria-expanded', String(!!suggestionItems.length));
 }
 
 function closeSuggestions() {
 	suggestionsEl.hidden = true;
-	$('selector').setAttribute('aria-expanded', 'false');
+	activeSuggestion = -1;
+	const input = $('selector');
+	input.setAttribute('aria-expanded', 'false');
+	input.removeAttribute('aria-activedescendant');
+}
+
+function highlightSuggestion(index) {
+	if (!suggestionItems.length) return;
+	activeSuggestion = index;
+	for (const [itemIndex, item] of [...suggestionsEl.children].entries()) {
+		item.setAttribute('aria-selected', String(itemIndex === index));
+	}
+	const item = suggestionsEl.children[index];
+	if (!item) return;
+	$('selector').setAttribute('aria-activedescendant', item.id);
+	item.scrollIntoView({ block: 'nearest' });
+}
+
+function chooseSuggestion(index) {
+	const item = suggestionItems[index];
+	if (item === undefined) return;
+	$('selector').value = item;
+	closeSuggestions();
+	renderFields();
 }
 
 function setPicking(value) {
 	picking = value;
-	$('pick').textContent = picking ? 'Click an element…' : 'Pick element';
-	$('pick').classList.toggle('active', picking);
+	const tab = $('tab-pick');
+	tab.classList.toggle('picking', picking);
+	tab.setAttribute('aria-pressed', String(picking));
+	tab.setAttribute('aria-label', picking ? 'Stop picking' : 'Pick element');
+	tab.querySelector('.tab-label').textContent = picking ? 'Picking…' : 'Pick';
 	$('pick-inline').classList.toggle('active', picking);
+	$('pick-inline').setAttribute('aria-pressed', String(picking));
 	setupFrame();
 	const doc = iframeDoc();
 	if (doc?.body) doc.body.style.cursor = picking ? 'crosshair' : '';
@@ -803,6 +864,7 @@ function onPick(event) {
 function toggleTestIds() {
 	showTestIds = !showTestIds;
 	$('toggle-testids').classList.toggle('active', showTestIds);
+	$('toggle-testids').setAttribute('aria-pressed', String(showTestIds));
 	applyTestIdOverlay();
 }
 
@@ -1044,8 +1106,8 @@ async function refreshSpecs() {
 	const response = await fetch('/__harness/specs');
 	if (!response.ok) return;
 	specFiles = await response.json();
-	$('tests-tab').textContent = `Tests (${specFiles.length})`;
-	$('tests-panel').innerHTML = specFiles.length
+	$('tests-tab').querySelector('.tab-label').textContent = `Tests (${specFiles.length})`;
+	$('tests-list').innerHTML = specFiles.length
 		? specFiles
 				.map(
 					(spec, specIndex) =>
@@ -1101,17 +1163,18 @@ $('app-path').addEventListener('keydown', (event) => {
 	if (event.key === 'Enter') loadPath();
 });
 $('reload').addEventListener('click', () => app.contentWindow?.location.reload());
-$('record').addEventListener('click', toggleRecording);
 $('record-shot').addEventListener('click', () =>
 	recordStep(makeStep('screenshotPage', { path: shotPath() }))
 );
 $('record-network').addEventListener('click', () => {
 	recordNetwork = !recordNetwork;
 	$('record-network').classList.toggle('active', recordNetwork);
+	$('record-network').setAttribute('aria-pressed', String(recordNetwork));
 });
-$('pick').addEventListener('click', togglePick);
 $('pick-inline').addEventListener('click', togglePick);
 $('toggle-testids').addEventListener('click', toggleTestIds);
+$('accessible').addEventListener('click', () => setAccessible(!accessible));
+$('fade-panel').addEventListener('click', () => setFade(!fade));
 $('refresh-tests').addEventListener('click', refreshSpecs);
 $('action').addEventListener('change', renderFields);
 $('clear-steps').addEventListener('click', () => {
@@ -1137,6 +1200,7 @@ $('add-group').addEventListener('click', () => {
 	createdGroups.set(group.id, group);
 	selectedGroup = [group];
 	renderSteps();
+	renderCode();
 });
 $('group-name').addEventListener('keydown', (event) => {
 	if (event.key === 'Enter') $('add-group').click();
@@ -1233,6 +1297,21 @@ function moveStep(from, to, group) {
 	renderCode();
 }
 
+// keyboard reorder: the step takes the group of the slot it moves into, like a drag does
+function moveStepBy(index, delta) {
+	if (replaying) return;
+	const to = index + delta;
+	if (to < 0 || to >= steps.length) return;
+	moveStep(index, to, steps[to].group ?? null);
+	const row = stepsEl.querySelector(`li[data-step="${to}"]`);
+	const preferred = row?.querySelector(delta < 0 ? '[data-move-up]' : '[data-move-down]');
+	const target = preferred?.disabled
+		? row?.querySelector('[data-move-up]:not(:disabled), [data-move-down]:not(:disabled)')
+		: preferred;
+	target?.focus();
+	announce(`Step moved to position ${to + 1} of ${steps.length}.`);
+}
+
 $('tests-panel').addEventListener('click', (event) => {
 	const button = event.target.closest('button[data-spec]');
 	if (button) loadTest(Number(button.dataset.spec), Number(button.dataset.test));
@@ -1262,6 +1341,18 @@ stepsEl.addEventListener('click', (event) => {
 		if (collapsedGroups.has(id)) collapsedGroups.delete(id);
 		else collapsedGroups.add(id);
 		renderSteps();
+		return;
+	}
+
+	const up = event.target.closest('button[data-move-up]');
+	if (up) {
+		moveStepBy(Number(up.dataset.moveUp), -1);
+		return;
+	}
+
+	const down = event.target.closest('button[data-move-down]');
+	if (down) {
+		moveStepBy(Number(down.dataset.moveDown), 1);
 		return;
 	}
 
@@ -1300,17 +1391,34 @@ $('selector').addEventListener('input', () => {
 });
 $('selector').addEventListener('blur', closeSuggestions);
 $('selector').addEventListener('keydown', (event) => {
-	if (event.key === 'Escape') closeSuggestions();
+	if (event.key === 'Escape') {
+		closeSuggestions();
+		return;
+	}
+	if (suggestionsEl.hidden) return;
+	if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+		event.preventDefault();
+		const step = event.key === 'ArrowDown' ? 1 : -1;
+		const count = suggestionItems.length;
+		const next =
+			activeSuggestion < 0
+				? step > 0
+					? 0
+					: count - 1
+				: (activeSuggestion + step + count) % count;
+		highlightSuggestion(next);
+	} else if (event.key === 'Enter' && activeSuggestion >= 0) {
+		event.preventDefault();
+		chooseSuggestion(activeSuggestion);
+	}
 });
 
 // mousedown beats blur, so the click lands before the list closes
 suggestionsEl.addEventListener('mousedown', (event) => event.preventDefault());
 suggestionsEl.addEventListener('click', (event) => {
-	const button = event.target.closest('button');
-	if (!button) return;
-	$('selector').value = button.textContent;
-	closeSuggestions();
-	renderFields();
+	const option = event.target.closest('[role="option"]');
+	if (!option) return;
+	chooseSuggestion([...suggestionsEl.children].indexOf(option));
 });
 
 const panel = $('panel');
@@ -1328,10 +1436,11 @@ function movePanel(left, top) {
 
 function setCollapsed(collapsed) {
 	panel.classList.toggle('collapsed', collapsed);
-	$('collapse').textContent = collapsed ? '▴' : '▾';
+	$('collapse').textContent = accessible ? (collapsed ? '‹' : '›') : collapsed ? '▴' : '▾';
 	$('collapse').setAttribute('aria-expanded', String(!collapsed));
+	$('collapse').setAttribute('aria-label', collapsed ? 'Expand harness' : 'Collapse harness');
 	// expanding a dragged panel at the right edge would run off-screen
-	if (!collapsed && panel.style.left) movePanel(panel.offsetLeft, panel.offsetTop);
+	if (!collapsed && !accessible && panel.style.left) movePanel(panel.offsetLeft, panel.offsetTop);
 }
 
 $('collapse').addEventListener('click', () => {
@@ -1339,7 +1448,7 @@ $('collapse').addEventListener('click', () => {
 });
 
 panelHead.addEventListener('pointerdown', (event) => {
-	if (event.button !== 0 || event.target.closest('button')) return;
+	if (accessible || event.button !== 0 || event.target.closest('button')) return;
 	const rect = panel.getBoundingClientRect();
 	const stageRect = panel.parentElement.getBoundingClientRect();
 	drag = {
@@ -1366,8 +1475,30 @@ for (const type of ['pointerup', 'pointercancel']) {
 }
 
 for (const button of document.querySelectorAll('[data-tab]')) {
-	button.addEventListener('click', () => setTab(button.dataset.tab));
+	button.addEventListener('click', () => {
+		const tab = button.dataset.tab;
+		if (tab === 'record') toggleRecording();
+		else if (tab === 'pick') togglePick();
+		else setTab(tab);
+	});
 }
+
+const tablist = document.querySelector('.tabs');
+tablist.addEventListener('keydown', (event) => {
+	const tabs = [...tablist.querySelectorAll('[data-tab]')];
+	const index = tabs.indexOf(document.activeElement);
+	if (index < 0) return;
+	let next;
+	if (event.key === 'ArrowRight') next = (index + 1) % tabs.length;
+	else if (event.key === 'ArrowLeft') next = (index - 1 + tabs.length) % tabs.length;
+	else if (event.key === 'Home') next = 0;
+	else if (event.key === 'End') next = tabs.length - 1;
+	else return;
+	event.preventDefault();
+	tabs[next].focus();
+	const tab = tabs[next].dataset.tab;
+	if (tab !== 'record' && tab !== 'pick') setTab(tab);
+});
 
 app.addEventListener('load', setupFrame);
 
@@ -1431,6 +1562,8 @@ function setupFrame() {
 // the iframe may already be loaded, so set up once directly; load covers later navigations
 setupFrame();
 
+setAccessible(localStorage.getItem('harness-accessible') === '1');
+setFade(localStorage.getItem('harness-fade') === '1');
 renderFields();
 renderSteps();
 renderCode();

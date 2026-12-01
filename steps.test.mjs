@@ -4,7 +4,6 @@ import { parseTestSteps } from './steps.mjs';
 
 const SOURCE = `
 import { expect, test } from '@playwright/test';
-import { saveElementScreenshot, saveScreenshot } from './utils/screenshot';
 
 test.describe('group', () => {
 	test('loads everything', async ({ page }) => {
@@ -15,8 +14,8 @@ test.describe('group', () => {
 		await page.locator('[data-testid="agree"]').click();
 		await expect(page.locator('[data-testid="message"]')).toBeVisible();
 		await expect(page.locator('[data-testid="message"]')).toContainText('Hello there');
-		await saveElementScreenshot(page, '[data-testid="message"]', 'shots/message.png');
-		await saveScreenshot(page, 'shots/page.png');
+		await page.locator('[data-testid="message"]').screenshot({ path: 'shots/message.png' });
+		await page.screenshot({ path: 'shots/page.png', fullPage: true });
 		await page.waitForTimeout(1000);
 	});
 });
@@ -112,6 +111,28 @@ test('parses getByTestId like a data-testid locator', () => {
 			['fill', '[data-testid="name"]'],
 			['click', '[data-testid="agree"]'],
 			['expectVisible', '[data-testid="message"]']
+		]
+	);
+	assert.equal(skipped, 0);
+});
+
+const INLINE_SHOTS = `
+test('inline shots', async ({ page }) => {
+	await page.goto('/start');
+	await page.locator('[data-testid="message"]').screenshot({ path: 'shots/message.png' });
+	await page.screenshot({ path: 'shots/page.png', fullPage: true });
+});
+`;
+
+test('parses screenshots written with the Playwright API', () => {
+	const { steps, skipped } = parseTestSteps(INLINE_SHOTS, 'inline shots');
+
+	assert.deepEqual(
+		steps.map((step) => [step.action, step.selector, step.path]),
+		[
+			['goto', '', ''],
+			['screenshotElement', '[data-testid="message"]', 'shots/message.png'],
+			['screenshotPage', '', 'shots/page.png']
 		]
 	);
 	assert.equal(skipped, 0);

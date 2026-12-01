@@ -11,7 +11,19 @@
 				--fg: #e7ebf3;
 				--muted: #9aa5b5;
 				--line: #3b4453;
-				--accent: #7c5cff;
+				--accent: #6b4bff;
+			}
+
+			.sr-only {
+				position: absolute;
+				width: 1px;
+				height: 1px;
+				padding: 0;
+				margin: -1px;
+				overflow: hidden;
+				clip: rect(0 0 0 0);
+				white-space: nowrap;
+				border: 0;
 			}
 
 			* {
@@ -47,37 +59,6 @@
 					13px/1.45 ui-sans-serif,
 					system-ui,
 					sans-serif;
-			}
-
-			.bar {
-				display: flex;
-				align-items: center;
-				gap: 0.5rem;
-				flex-wrap: wrap;
-				padding: 0.5rem 0.75rem;
-				background: var(--panel);
-				border-bottom: 1px solid var(--line);
-			}
-
-			.bar strong {
-				margin-right: 0.5rem;
-				font-weight: 600;
-			}
-
-			.target {
-				margin-right: 0.5rem;
-				color: var(--muted);
-				font-size: 0.75rem;
-			}
-
-			.legend {
-				flex: 1;
-				color: var(--muted);
-				font-size: 0.75rem;
-			}
-
-			.path {
-				width: 10rem;
 			}
 
 			.stage {
@@ -129,6 +110,12 @@
 				outline-offset: 1px;
 			}
 
+			button:focus-visible,
+			summary:focus-visible {
+				outline: 2px solid #fff;
+				outline-offset: 1px;
+			}
+
 			.panel {
 				position: absolute;
 				right: 1rem;
@@ -146,6 +133,141 @@
 
 			.panel.collapsed {
 				width: auto;
+			}
+
+			/* optional: the floating panel fades back so the app shows through, and sharpens while you use it */
+			.harness.fade:not(.accessible) .panel {
+				opacity: 0.4;
+				transition: opacity 0.25s ease;
+			}
+
+			.harness.fade:not(.accessible) .panel:hover,
+			.harness.fade:not(.accessible) .panel:focus-within {
+				opacity: 1;
+			}
+
+			@media (prefers-reduced-motion: reduce) {
+				.harness.fade:not(.accessible) .panel {
+					transition: none;
+				}
+			}
+
+			/* accessible mode: the panel docks beside the app instead of covering it */
+			.harness.accessible .stage {
+				display: flex;
+			}
+
+			.harness.accessible #app {
+				flex: 1;
+				width: auto;
+				min-width: 0;
+			}
+
+			.harness.accessible .panel {
+				position: relative;
+				inset: auto !important;
+				flex: none;
+				width: min(30rem, 45%);
+				height: 100%;
+				max-height: none;
+				border: 0;
+				border-left: 1px solid var(--line);
+				border-radius: 0;
+				box-shadow: none;
+				overflow: visible;
+			}
+
+			.harness.accessible .panel-body {
+				min-height: 0;
+			}
+
+			.harness.accessible .panel-head {
+				flex-direction: column;
+				align-items: stretch;
+				cursor: default;
+			}
+
+			.harness.accessible .panel-grip {
+				display: none;
+			}
+
+			.harness.accessible #collapse {
+				order: -1;
+				align-self: flex-end;
+			}
+
+			/* the tab strip floats left of the panel, outside its head and scroll area */
+			.harness.accessible .tabs {
+				position: absolute;
+				top: 0;
+				right: 100%;
+				width: max-content;
+				flex: none;
+				flex-direction: column;
+				background: var(--panel);
+				border: 1px solid var(--line);
+				border-right: 0;
+				border-radius: 0.5rem 0 0 0.5rem;
+				box-shadow: -8px 8px 24px rgb(0 0 0 / 0.35);
+			}
+
+			.harness.accessible .tabs button {
+				position: relative;
+				display: flex;
+				align-items: center;
+				justify-content: center;
+				flex: none;
+				padding: 0.5rem;
+			}
+
+			.harness.accessible .tabs button.active {
+				border-bottom: 0;
+				background: color-mix(in srgb, var(--accent) 22%, transparent);
+				box-shadow: inset 3px 0 0 var(--accent);
+				color: inherit;
+			}
+
+			.harness.accessible .tab-icon {
+				display: inline-flex;
+			}
+
+			.harness.accessible .tab-icon svg {
+				display: block;
+			}
+
+			/* icons only: labels fly out on hover or keyboard focus */
+			.harness.accessible .panel.collapsed {
+				width: 3rem;
+				overflow: visible;
+			}
+
+			.harness.accessible .panel.collapsed #collapse {
+				align-self: center;
+			}
+
+			.harness.accessible .tab-label {
+				position: absolute;
+				width: 1px;
+				height: 1px;
+				overflow: hidden;
+				clip: rect(0 0 0 0);
+				white-space: nowrap;
+			}
+
+			.harness.accessible .tabs button:hover .tab-label,
+			.harness.accessible .tabs button:focus-visible .tab-label {
+				width: auto;
+				height: auto;
+				overflow: visible;
+				clip: auto;
+				right: calc(100% + 0.5rem);
+				top: 50%;
+				transform: translateY(-50%);
+				padding: 0.2rem 0.5rem;
+				border: 1px solid var(--line);
+				border-radius: 0.35rem;
+				background: var(--panel);
+				z-index: 20;
 			}
 
 			.panel.collapsed .panel-body {
@@ -173,18 +295,80 @@
 				flex: 1;
 			}
 
+			.tab-icon {
+				display: none;
+			}
+
 			.tabs button {
 				flex: 1;
 				border: 0;
 				border-radius: 0;
 				padding: 0.55rem;
 				background: transparent;
+				white-space: nowrap;
 			}
 
 			.tabs button.active {
 				border-bottom: 2px solid var(--accent);
 				background: transparent;
 				color: inherit;
+			}
+
+			.tabs button.recording {
+				background: #b93737;
+				color: #fff;
+			}
+
+			.tabs button.picking {
+				background: var(--accent);
+				color: #fff;
+			}
+
+			/* the record tab is an icon toggle in the floating panel; its label flies out on hover or focus */
+			#tab-record {
+				position: relative;
+				flex: none;
+			}
+
+			#tab-pick {
+				display: inline-flex;
+				align-items: center;
+				justify-content: center;
+				gap: 0.35rem;
+			}
+
+			.harness:not(.accessible) #tab-pick .tab-icon {
+				display: inline-flex;
+			}
+
+			.harness:not(.accessible) #tab-record .tab-icon {
+				display: inline-flex;
+			}
+
+			.harness:not(.accessible) #tab-record .tab-label {
+				position: absolute;
+				width: 1px;
+				height: 1px;
+				overflow: hidden;
+				clip: rect(0 0 0 0);
+				white-space: nowrap;
+			}
+
+			.harness:not(.accessible) #tab-record:hover .tab-label,
+			.harness:not(.accessible) #tab-record:focus-visible .tab-label {
+				width: auto;
+				height: auto;
+				overflow: visible;
+				clip: auto;
+				right: calc(100% + 0.5rem);
+				top: 50%;
+				transform: translateY(-50%);
+				padding: 0.2rem 0.5rem;
+				border: 1px solid var(--line);
+				border-radius: 0.35rem;
+				background: var(--panel);
+				box-shadow: 0 4px 12px rgb(0 0 0 / 0.35);
+				z-index: 20;
 			}
 
 			.icon {
@@ -213,11 +397,19 @@
 				font-weight: 600;
 			}
 
+			.field {
+				display: grid;
+				gap: 0.3rem;
+				font-size: 0.75rem;
+				font-weight: 600;
+			}
+
 			strong {
 				font-weight: 600;
 			}
 
-			label .row {
+			label .row,
+			.field .row {
 				margin-top: 0;
 			}
 
@@ -244,18 +436,17 @@
 				box-shadow: 0 6px 18px rgb(0 0 0 / 0.35);
 			}
 
-			.suggestions button {
+			.suggestions li {
 				display: block;
 				width: 100%;
 				padding: 0.3rem 0.4rem;
-				border: 0;
 				border-radius: 0.25rem;
-				background: transparent;
-				text-align: left;
 				font-size: 0.75rem;
+				cursor: pointer;
 			}
 
-			.suggestions button:hover {
+			.suggestions li:hover,
+			.suggestions li[aria-selected='true'] {
 				background: var(--accent);
 				color: #fff;
 			}
@@ -516,46 +707,163 @@
 		</style>
 	</head>
 	<body>
-		<div class="harness">
-			<div class="bar">
-				<strong>Test Harness</strong>
-				<span class="target" id="app-target" title="The --app target being proxied"></span>
-				<input id="app-path" class="path" aria-label="App path" value="/" />
-				<button id="load">Load</button>
-				<button id="reload">Reload</button>
-				<button id="record">Record</button>
-				<button id="pick">Pick element</button>
-				<button id="toggle-testids">Test IDs</button>
-				<button id="refresh-tests">Refresh tests</button>
-			</div>
-
-			<div class="bar record-bar" id="record-bar" hidden>
-				<strong>Recording</strong>
-				<span class="legend"
-					>click → click · Alt+click → visible · Shift+click → text · Ctrl/Cmd+click → element shot
-					· Enter/Esc/arrows → press</span
-				>
-				<button id="record-shot">Screenshot page</button>
-				<button id="record-network">Record network</button>
-			</div>
-
+		<div class="harness" id="harness">
 			<div class="stage">
 				<iframe id="app" src="/" title="Running app"></iframe>
 
-				<aside class="panel" id="panel">
+				<aside class="panel" id="panel" aria-label="Test harness panel">
 					<div class="panel-head">
 						<div class="panel-grip" title="Drag to move" aria-hidden="true">⋮</div>
-						<div class="tabs">
-							<button data-tab="actions" class="active">Actions</button>
-							<button data-tab="code">Code</button>
-							<button data-tab="tests" id="tests-tab">Tests (0)</button>
+						<div class="tabs" role="tablist" aria-label="Harness views">
+							<button
+								data-tab="actions"
+								id="tab-actions"
+								class="active"
+								role="tab"
+								aria-selected="true"
+								aria-controls="actions-panel"
+								><span class="tab-icon" aria-hidden="true"
+									><svg
+										width="14"
+										height="14"
+										viewBox="0 0 24 24"
+										fill="none"
+										stroke="currentColor"
+										stroke-width="2"
+										stroke-linecap="round"
+										stroke-linejoin="round"
+									><path d="M4 3l7 17 2.5-6.5L20 11z" /></svg
+								></span><span class="tab-label">Actions</span></button
+							>
+							<button
+								data-tab="code"
+								id="tab-code"
+								role="tab"
+								aria-selected="false"
+								tabindex="-1"
+								aria-controls="code-panel"
+								><span class="tab-icon" aria-hidden="true"
+									><svg
+										width="14"
+										height="14"
+										viewBox="0 0 24 24"
+										fill="none"
+										stroke="currentColor"
+										stroke-width="2"
+										stroke-linecap="round"
+										stroke-linejoin="round"
+									><path d="M9 8l-4 4 4 4" /><path d="M15 8l4 4-4 4" /></svg
+								></span><span class="tab-label">Code</span></button
+							>
+							<button
+								data-tab="tests"
+								id="tests-tab"
+								role="tab"
+								aria-selected="false"
+								tabindex="-1"
+								aria-controls="tests-panel"
+								><span class="tab-icon" aria-hidden="true"
+									><svg
+										width="14"
+										height="14"
+										viewBox="0 0 24 24"
+										fill="none"
+										stroke="currentColor"
+										stroke-width="2"
+										stroke-linecap="round"
+										stroke-linejoin="round"
+									><rect x="3" y="3" width="18" height="18" rx="2" /><path
+											d="M8 12l3 3 5-6"
+										/></svg
+								></span><span class="tab-label">Tests (0)</span></button
+							>
+							<button
+								data-tab="harness"
+								id="tab-harness"
+								role="tab"
+								aria-selected="false"
+								tabindex="-1"
+								aria-controls="harness-panel"
+								><span class="tab-icon" aria-hidden="true"
+									><svg
+										width="14"
+										height="14"
+										viewBox="0 0 24 24"
+										fill="none"
+										stroke="currentColor"
+										stroke-width="2"
+										stroke-linecap="round"
+										stroke-linejoin="round"
+									><path d="M4 6h10" /><path d="M18 6h2" /><path d="M4 18h4" /><path
+											d="M12 18h8"
+										/><circle cx="16" cy="6" r="2" /><circle
+											cx="10"
+											cy="18"
+											r="2"
+										/></svg
+								></span><span class="tab-label">Harness</span></button
+							>
+							<!-- shortcut: this tab toggles element picking instead of switching panels -->
+							<button
+								data-tab="pick"
+								id="tab-pick"
+								role="tab"
+								aria-selected="false"
+								aria-pressed="false"
+								aria-label="Pick element"
+								tabindex="-1"
+								><span class="tab-icon" aria-hidden="true"
+									><svg
+										width="14"
+										height="14"
+										viewBox="0 0 24 24"
+										fill="none"
+										stroke="currentColor"
+										stroke-width="2"
+										stroke-linecap="round"
+										stroke-linejoin="round"
+									><path d="M9 9l5 12 1.8-5.2L21 14z" /><path
+											d="M7.2 2.2 8 5.1"
+										/><path d="M5.1 8l-2.9-.8" /><path d="M14 4.1 12 6" /><path
+											d="M6 12l-1.9 2"
+										/></svg
+								></span><span class="tab-label">Pick</span></button
+							>
+							<!-- shortcut: this tab toggles recording instead of switching panels -->
+							<button
+								data-tab="record"
+								id="tab-record"
+								role="tab"
+								aria-selected="false"
+								aria-pressed="false"
+								aria-label="Start recording"
+								tabindex="-1"
+								><span class="tab-icon" aria-hidden="true"
+									><svg
+										width="14"
+										height="14"
+										viewBox="0 0 24 24"
+										fill="none"
+										stroke="currentColor"
+										stroke-width="2"
+										stroke-linecap="round"
+										stroke-linejoin="round"
+									><circle cx="12" cy="12" r="9" /><circle
+											cx="12"
+											cy="12"
+											r="3.5"
+											fill="currentColor"
+											stroke="none"
+										/></svg
+								></span><span class="tab-label">Record</span></button
+							>
 						</div>
 						<button class="icon" id="collapse" aria-label="Collapse harness" aria-expanded="true">
 							▾
 						</button>
 					</div>
 
-					<div class="panel-body" id="actions-panel">
+					<div class="panel-body" id="actions-panel" role="tabpanel" aria-labelledby="tab-actions">
 						<div class="fields">
 							<label>
 								Action
@@ -571,21 +879,30 @@
 								</select>
 							</label>
 
-							<label id="selector-field">
-								Selector
+							<div class="field" id="selector-field">
+								<label for="selector">Selector</label>
 								<span class="row">
 									<span class="combo">
 										<input
 											id="selector"
 											placeholder="button.submit"
 											autocomplete="off"
+											role="combobox"
 											aria-autocomplete="list"
+											aria-controls="suggestions"
+											aria-expanded="false"
 										/>
-										<ul class="suggestions" id="suggestions" hidden></ul>
+										<ul
+											class="suggestions"
+											id="suggestions"
+											role="listbox"
+											aria-label="Test IDs in the page"
+											hidden
+										></ul>
 									</span>
-									<button id="pick-inline">Pick</button>
+									<button id="pick-inline" aria-pressed="false">Pick</button>
 								</span>
-							</label>
+							</div>
 
 							<label id="value-field">
 								<span id="value-label">Value</span>
@@ -598,7 +915,7 @@
 							</label>
 						</div>
 
-						<p class="hint" id="step-error" hidden></p>
+						<p class="hint" id="step-error" role="status" hidden></p>
 
 						<div class="row">
 							<button class="primary" id="add-step">Add</button>
@@ -620,7 +937,7 @@
 							>
 						</div>
 
-						<p class="hint" id="action-status" hidden></p>
+						<p class="hint" id="action-status" role="status" hidden></p>
 
 						<ol class="step-list" id="steps" hidden></ol>
 						<div class="row group-add">
@@ -631,10 +948,14 @@
 							/>
 							<button id="add-group">New group</button>
 						</div>
+						<div class="row">
+							<button id="record-shot">Screenshot page</button>
+							<button id="record-network" aria-pressed="false">Record network</button>
+						</div>
 						<p class="hint" id="steps-hint">Add actions to build a test.</p>
 					</div>
 
-					<div class="panel-body" id="code-panel" hidden>
+					<div class="panel-body" id="code-panel" role="tabpanel" aria-labelledby="tab-code" hidden>
 						<div class="row code-head">
 							<strong>Generated test</strong>
 							<input
@@ -648,9 +969,61 @@
 						<pre id="code"></pre>
 					</div>
 
-					<div class="panel-body" id="tests-panel" hidden></div>
+					<div
+						class="panel-body"
+						id="tests-panel"
+						role="tabpanel"
+						aria-labelledby="tests-tab"
+						hidden
+					>
+						<div class="row">
+							<button id="refresh-tests">Refresh tests</button>
+						</div>
+						<div id="tests-list"></div>
+					</div>
+
+					<div
+						class="panel-body"
+						id="harness-panel"
+						role="tabpanel"
+						aria-labelledby="tab-harness"
+						hidden
+					>
+						<div class="fields">
+							<div class="field">
+								Target
+								<span class="hint" id="app-target" title="The --app target being proxied"></span>
+							</div>
+							<label>
+								App path
+								<input id="app-path" aria-label="App path" value="/" />
+							</label>
+						</div>
+
+						<div class="row">
+							<button id="load">Load</button>
+							<button id="reload">Reload</button>
+						</div>
+
+						<div class="row">
+							<button id="toggle-testids" aria-pressed="false">Test IDs</button>
+							<button
+								id="fade-panel"
+								aria-pressed="false"
+								title="Fade the floating panel while the pointer is away"
+								>Fade panel</button
+							>
+							<button
+								id="accessible"
+								aria-pressed="false"
+								title="Panel position: Floating overlays the app, Fixed docks it as a side nav"
+								>Floating</button
+							>
+						</div>
+					</div>
 				</aside>
 			</div>
+			<p class="sr-only" id="a11y-status" role="status"></p>
 		</div>
 
 		<script type="module" src="./harness.js"></script>
